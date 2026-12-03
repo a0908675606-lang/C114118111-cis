@@ -20,23 +20,24 @@ dup_id_mask = df.duplicated(subset=["ID"], keep="first")
 print(f"排除 ID 重複的列數: {int(dup_id_mask.sum())}")
 df = df[~dup_id_mask].copy()
 
-# 2. AGE 處理：'-1'、'unknown' 及超出 18-100 範圍轉為空值
+# 2. 移除敏感與資料外洩欄位（依專案經理 Alex 與法遵規範）
+# MARITAL_STATUS 依法遵禁止用於授信決策；LEAK_FUTURE_DEFAULT 為未來資訊外洩
+df = df.drop(columns=["MARITAL_STATUS", "LEAK_FUTURE_DEFAULT"])
+print("已移除敏感與資料外洩欄位: MARITAL_STATUS, LEAK_FUTURE_DEFAULT")
+
+# 3. AGE 處理：'-1'、'unknown' 及超出 18-100 範圍轉為空值
 df["AGE"] = pd.to_numeric(df["AGE"], errors="coerce")
 df.loc[(df["AGE"] < 18) | (df["AGE"] > 100), "AGE"] = np.nan
 df["AGE"] = df["AGE"].astype("Int64")
 
-# 3. MARITAL_STATUS 處理：保留欄位符合規格，將 '??' 轉為空值
-df["MARITAL_STATUS"] = df["MARITAL_STATUS"].replace("??", np.nan)
-
-# 4. PAY_0 處理：'late' 轉為 1（已逾期至少 1 個月）
+# 4. PAY_0 處理：'late' 為已逾期但未記錄月數，依業務暫行假設映射為 1（至少逾期 1 個月）
 df["PAY_0"] = df["PAY_0"].replace("late", "1").astype("Int64")
 
 # 5. BILL_AMT1 處理：保留空值（新戶尚未出帳）
 df["BILL_AMT1"] = pd.to_numeric(df["BILL_AMT1"], errors="coerce")
 
-# 6. default 與 LEAK_FUTURE_DEFAULT 確認整數型別
+# 6. default 確認整數型別
 df["default"] = df["default"].astype("Int64")
-df["LEAK_FUTURE_DEFAULT"] = df["LEAK_FUTURE_DEFAULT"].astype("Int64")
 
 # 7. signup_at 統一為 ISO-8601 UTC 格式，'not-a-date' 轉空值
 def to_iso_utc(val):
